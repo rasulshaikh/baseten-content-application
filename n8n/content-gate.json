@@ -1,0 +1,106 @@
+{
+  "name": "NeevCloud Content Gate",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "content-gate",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-in",
+      "name": "Incoming Post Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "content-gate-in"
+    },
+    {
+      "parameters": {
+        "command": "python3 run_gate.py --published {{ $json.published_dir }} --incoming {{ $json.incoming_dir }} --json-out /tmp/gate_report.json"
+      },
+      "id": "run-gate",
+      "name": "Run Content Gate",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.verdict }}",
+              "operation": "equal",
+              "value2": "PASS"
+            }
+          ]
+        }
+      },
+      "id": "route-pass",
+      "name": "PASS?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.CMS_PUBLISH_WEBHOOK_URL }}",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {}
+      },
+      "id": "publish",
+      "name": "Publish to CMS",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 200]
+    },
+    {
+      "parameters": {
+        "channel": "={{ $env.SLACK_CONTENT_CHANNEL }}",
+        "text": "Content FLAG: {{ $json.slug }} - routed to human review. Reasons: {{ $json.flags }}"
+      },
+      "id": "slack-flag",
+      "name": "Slack FLAG Review",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.1,
+      "position": [960, 400]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}"
+      },
+      "id": "respond",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1200, 300]
+    }
+  ],
+  "connections": {
+    "Incoming Post Webhook": {
+      "main": [[{ "node": "Run Content Gate", "type": "main", "index": 0 }]]
+    },
+    "Run Content Gate": {
+      "main": [[{ "node": "PASS?", "type": "main", "index": 0 }]]
+    },
+    "PASS?": {
+      "main": [
+        [{ "node": "Publish to CMS", "type": "main", "index": 0 }],
+        [{ "node": "Slack FLAG Review", "type": "main", "index": 0 }]
+      ]
+    },
+    "Publish to CMS": {
+      "main": [[{ "node": "Respond", "type": "main", "index": 0 }]]
+    },
+    "Slack FLAG Review": {
+      "main": [[{ "node": "Respond", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": {
+    "description": "Routes generated posts through neevcloud-content-gate: PASS to CMS, FLAG to Slack review, FAIL back to generation."
+  }
+}
