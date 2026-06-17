@@ -1,7 +1,0 @@
-{
-  "tool_name": "Bash",
-  "tool_input_preview": "{\"command\":\"cd /Users/rasul/projects/baseten-content-application && pip install -r requirements.txt -q && python run_gate.py --published sample_corpus/published --incoming sample_corpus/incoming 2>&1\"...",
-  "error": "Exit code 127\n(eval):1: command not found: pip",
-  "timestamp": "2026-06-17T19:32:46.926Z",
-  "retry_count": 1
-}
